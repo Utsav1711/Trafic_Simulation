@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Traffic Bridge Simulation</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      text-align: center;
+      margin: 0;
+      padding: 15px;
+      background: linear-gradient(to bottom, #87CEEB, #E0F7FA);
+      min-height: 100vh;
+    }
+    
+    h1 {
+      color: #2c3e50;
+      margin: 10px 0 15px;
+      text-shadow: 1px 1px 3px rgba(0,0,0,0.2);
+      font-size: clamp(18px, 4vw, 28px);
+    }
+    
+    .controls {
+      background: rgba(255, 255, 255, 0.9);
+      padding: 12px;
+      border-radius: 10px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+      margin: 0 auto 15px;
+      max-width: 800px;
+      width: 95%;
+    }
+    
+    .button {
+      padding: 8px 15px;
+      margin: 5px;
+      border: none;
+      border-radius: 50px;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+      font-size: clamp(12px, 3vw, 16px);
+      width: 120px;
+      max-width: 30%;
+    }
+    
+    .button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+    }
+    
+    .button:active {
+      transform: translateY(1px);
+    }
+    
+    .left-btn {
+      background: linear-gradient(to right, #3498db, #2980b9);
+    }
+    
+    .right-btn {
+      background: linear-gradient(to right, #2ecc71, #27ae60);
+    }
+    
+    .reset-btn {
+      background: linear-gradient(to right, #e74c3c, #c0392b);
+    }
+    
+    .solution-btn {
+      background: linear-gradient(to right, #f39c12, #e67e22);
+      width: 150px;
+    }
+    
+    .speed-control {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 10px 0;
+      flex-wrap: wrap;
+    }
+    
+    .speed-control label {
+      margin-right: 8px;
+      font-weight: bold;
+      color: #2c3e50;
+      font-size: clamp(12px, 3vw, 16px);
+    }
+    
+    .speed-control input {
+      width: 150px;
+      margin-right: 8px;
+      max-width: 60%;
+    }
+    
+    .speed-value {
+      font-weight: bold;
+      min-width: 30px;
+      display: inline-block;
+      font-size: clamp(12px, 3vw, 16px);
+    }
+    
+    .solution-options {
+      display: none;
+      margin-top: 10px;
+      padding: 10px;
+      background: rgba(255,255,255,0.7);
+      border-radius: 8px;
+    }
+    
+    .solution-option {
+      margin: 5px;
+      padding: 6px 12px;
+      background: rgba(255,255,255,0.9);
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all 0.3s;
+      border: 2px solid transparent;
+      font-size: clamp(12px, 3vw, 14px);
+    }
+    
+    .solution-option:hover {
+      background: rgba(200,230,255,0.9);
+    }
+    
+    .solution-option.selected {
+      background: rgba(100,180,255,0.9);
+      border-color: #2980b9;
+      font-weight: bold;
+    }
+    
+    .status {
+      margin: 10px auto;
+      padding: 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.9);
+      width: 95%;
+      max-width: 500px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      font-size: clamp(14px, 3vw, 18px);
+      transition: all 0.3s ease;
+    }
+    
+    .deadlock {
+      background: rgba(231, 76, 60, 0.2);
+      color: #c0392b;
+      animation: pulse 0.5s infinite alternate;
+    }
+    
+    @keyframes pulse {
+      from { box-shadow: 0 0 10px rgba(231, 76, 60, 0); }
+      to { box-shadow: 0 0 20px rgba(231, 76, 60, 0.6); }
+    }
+    
+    .scene {
+      perspective: 1000px;
+      margin: 15px auto;
+      width: 95%;
+      max-width: 700px;
+      height: 200px;
+      position: relative;
+    }
+    
+    .bridge-container {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transform: rotateX(20deg);
+    }
+    
+    .river {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      height: 70px;
+      background: linear-gradient(to bottom, #1e88e5, #0d47a1);
+      border-radius: 0 0 10px 10px;
+      box-shadow: inset 0 10px 20px rgba(0,0,0,0.3);
+    }
+    
+    .water-effect {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path fill="rgba(255,255,255,0.2)" d="M0,50 C15,60 35,60 50,50 C65,40 85,40 100,50 L100,100 L0,100 Z" /></svg>');
+      background-size: 200% 100%;
+      animation: waterFlow 10s linear infinite;
+      opacity: 0.6;
+    }
+    
+    @keyframes waterFlow {
+      0% { background-position: 0 0; }
+      100% { background-position: -100% 0; }
+    }
+    
+    .bridge {
+      position: absolute;
+      width: 100%;
+      height: 30px;
+      background: linear-gradient(to bottom, #5D4037, #3E2723);
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      border-radius: 5px;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+      z-index: 10;
+    }
+    
+    .bridge::before {
+      content: '';
+      position: absolute;
+      top: -8px;
+      left: 0;
+      right: 0;
+      height: 15px;
+      background: linear-gradient(to bottom, #8D6E63, #5D4037);
+      border-radius: 5px 5px 0 0;
+    }
+    
+    .bridge::after {
+      content: '';
+      position: absolute;
+      bottom: -10px;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: #3E2723;
+      border-radius: 0 0 5px 5px;
+    }
+    
+    .lane {
+      position: absolute;
+      width: 90%;
+      height: 12px;
+      background: linear-gradient(to right, #424242, #212121);
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      border-radius: 3px;
+      box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+    }
+    
+    .lane-marker {
+      position: absolute;
+      width: 100%;
+      height: 2px;
+      background: repeating-linear-gradient(to right, white, white 20px, transparent 20px, transparent 40px);
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    
+    .car {
+      position: absolute;
+      width: 40px;
+      height: 20px;
+      border-radius: 4px;
+      bottom: 50%;
+      transform: translateY(50%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: bold;
+      font-size: 12px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+      transition: left 0.1s linear, right 0.1s linear;
+      z-index: 20;
+    }
+    
+    .car::after {
+      content: '';
+      position: absolute;
+      width: 100%;
+      height: 5px;
+      background: rgba(0,0,0,0.3);
+      bottom: -5px;
+      border-radius: 50%;
+      filter: blur(2px);
+    }
+    
+    .left-car {
+      background: linear-gradient(to right, #1565C0, #1976D2);
+      left: 5%;
+    }
+    
+    .right-car {
+      background: linear-gradient(to left, #2E7D32, #388E3C);
+      right: 5%;
+    }
+    
+    .queue {
+      width: 95%;
+      max-width: 650px;
+      margin: 15px auto;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    
+    .left-queue, .right-queue {
+      width: 48%;
+      min-height: 60px;
+      border-radius: 8px;
+      padding: 8px;
+      background: rgba(255, 255, 255, 0.8);
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      margin-bottom: 10px;
+    }
+    
+    .queue-title {
+      font-weight: bold;
+      margin-bottom: 5px;
+      color: #2c3e50;
+      font-size: clamp(12px, 3vw, 16px);
+    }
+    
+    .queued-car {
+      width: 30px;
+      height: 15px;
+      border-radius: 3px;
+      margin: 4px;
+      color: white;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+    
+    .queued-left {
+      background: linear-gradient(to right, #1565C0, #1976D2);
+    }
+    
+    .queued-right {
+      background: linear-gradient(to left, #2E7D32, #388E3C);
+    }
+    
+    .bridge-pillars {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+    }
+    
+    .pillar {
+      position: absolute;
+      width: 15px;
+      height: 70px;
+      background: linear-gradient(to bottom, #4E342E, #3E2723);
+      bottom: 0;
+      transform: translateY(30px);
+      box-shadow: inset -5px 0 10px rgba(0,0,0,0.3);
+    }
+    
+    .pillar::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 8px;
+      background: #3E2723;
+      border-radius: 3px 3px 0 0;
+    }
+    
+    .pillar:nth-child(1) { left: 15%; }
+    .pillar:nth-child(2) { left: 35%; }
+    .pillar:nth-child(3) { left: 55%; }
+    .pillar:nth-child(4) { left: 75%; }
+    
+    .stats {
+      background: rgba(255, 255, 255, 0.9);
+      padding: 10px;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      margin: 10px auto;
+      width: 95%;
+      max-width: 500px;
+      display: flex;
+      justify-content: space-around;
+      flex-wrap: wrap;
+    }
+    
+    .stat-box {
+      text-align: center;
+      margin: 5px;
+      min-width: 80px;
+    }
+    
+    .stat-value {
+      font-size: clamp(16px, 4vw, 24px);
+      font-weight: bold;
+      color: #2c3e50;
+    }
+    
+    .stat-label {
+      font-size: clamp(10px, 3vw, 14px);
+      color: #7f8c8d;
+    }
+    
+    .solution-info {
+      background: rgba(255, 255, 255, 0.9);
+      padding: 8px;
+      border-radius: 8px;
+      margin: 8px auto;
+      max-width: 600px;
+      font-size: clamp(12px, 3vw, 14px);
+      color: #2c3e50;
+    }
+    
+    @media (max-width: 500px) {
+      .button {
+        width: 100px;
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      
+      .solution-btn {
+        width: 120px;
+      }
+      
+      .scene {
+        height: 150px;
+      }
+      
+      .river {
+        height: 50px;
+      }
+      
+      .pillar {
+        height: 50px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>🌉 Traffic Bridge Simulation 🌉</h1>
+  
+  <div class="controls">
+    <button class="button left-btn" onclick="addCar('left')">Add Left Car 🚗</button>
+    <button class="button right-btn" onclick="addCar('right')">Add Right Car 🚗</button>
+    <button class="button reset-btn" onclick="reset()">Reset</button>
+    <button class="button solution-btn" onclick="toggleSolutionOptions()">Enable Solution</button>
+    
+    <div class="speed-control">
+      <label for="speed-slider">Speed:</label>
+      <input type="range" id="speed-slider" min="1" max="10" value="5" oninput="updateSpeed()">
+      <span class="speed-value" id="speed-value">5</span>
+    </div>
+    
+    <div class="solution-options" id="solution-options">
+      <div class="solution-info" id="solution-description">
+        Select a synchronization solution to prevent deadlocks:
+      </div>
+      <div class="solution-option" onclick="selectSolution('semaphore')">Basic Semaphore</div>
+      <div class="solution-option" onclick="selectSolution('counter')">Counter-Based</div>
+      <div class="solution-option" onclick="selectSolution('fifo')">FIFO Queue</div>
+      <div class="solution-option" onclick="selectSolution('monitor')">Monitor</div>
+    </div>
+  </div>
+  
+  <div id="status" class="status">Bridge Status: Idle</div>
+  
+  <div class="stats">
+    <div class="stat-box">
+      <div class="stat-value" id="crossed-count">0</div>
+      <div class="stat-label">Cars Crossed</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value" id="deadlock-count">0</div>
+      <div class="stat-label">Deadlocks</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value" id="waiting-count">0</div>
+      <div class="stat-label">Waiting Cars</div>
+    </div>
+  </div>
+  
+  <div class="scene">
+    <div class="bridge-container">
+      <div class="river">
+        <div class="water-effect"></div>
+      </div>
+      <div class="bridge-pillars">
+        <div class="pillar"></div>
+        <div class="pillar"></div>
+        <div class="pillar"></div>
+        <div class="pillar"></div>
+      </div>
+      <div class="bridge">
+        <div class="lane">
+          <div class="lane-marker"></div>
+        </div>
+        <div id="lane"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="queues" class="queue" style="display: none;">
+    <div class="left-queue">
+      <div class="queue-title">Left Queue (<span id="left-count">0</span>)</div>
+      <div id="left-queue"></div>
+    </div>
+    <div class="right-queue">
+      <div class="queue-title">Right Queue (<span id="right-count">0</span>)</div>
+      <div id="right-queue"></div>
+    </div>
+  </div>
+
+  <script>
+    // Simulation state
+    let leftQueue = [];
+    let rightQueue = [];
+    let isCrossing = false;
+    let crossingDirection = null;
+    let deadlock = false;
+    let solutionEnabled = false;
+    let currentSolution = null;
+    let carId = 1;
+    let carsCrossed = 0;
+    let deadlockCount = 0;
+    let animationSpeed = 5;
+    let leftCounter = 0;
+    let rightCounter = 0;
+    let globalQueue = [];
+    let waitingToCross = [];
+    
+    // Solution descriptions
+    const solutionDescriptions = {
+      semaphore: "Basic Semaphore: Uses a simple binary semaphore to allow only one direction at a time. No fairness guarantee.",
+      counter: "Counter-Based: Alternates directions after 3 cars from one direction have crossed (configurable).",
+      fifo: "FIFO Queue: Cars cross in the order they arrive, regardless of direction (true fairness).",
+      monitor: "Monitor: Uses condition variables to ensure fairness and prevent starvation."
+    };
+    
+    // DOM elements
+    const solutionOptionsEl = document.getElementById('solution-options');
+    const solutionDescriptionEl = document.getElementById('solution-description');
+    
+    function addCar(direction) {
+      const car = { 
+        id: carId++, 
+        direction,
+        timestamp: Date.now()
+      };
+      
+      if (direction === 'left') {
+        leftQueue.push(car);
+      } else {
+        rightQueue.push(car);
+      }
+      
+      updateQueueDisplay();
+      updateWaitingCount();
+      
+      if (!solutionEnabled) {
+        // No solution - basic mode that can deadlock
+        if (!isCrossing) {
+          startCrossing(direction);
+        } else if (crossingDirection !== direction) {
+          // Only trigger deadlock if cars are from opposite directions
+          triggerDeadlock();
+        }
+        // In no-solution mode, multiple cars will queue up and cross one by one
+        // when the bridge becomes available for their direction
+      } else {
+        // Use the selected solution algorithm
+        if (!isCrossing) {
+          processNextCarWithSolution();
+        }
+      }
+    }
+    
+    function processNextCarWithSolution() {
+      if (leftQueue.length === 0 && rightQueue.length === 0) return;
+      
+      switch(currentSolution) {
+        case 'semaphore':
+          processWithSemaphore();
+          break;
+        case 'counter':
+          processWithCounter();
+          break;
+        case 'fifo':
+          processWithFIFO();
+          break;
+        case 'monitor':
+          processWithMonitor();
+          break;
+        default:
+          processWithSemaphore(); // Default fallback
+      }
+    }
+    
+    function processWithSemaphore() {
+      // Simple semaphore - alternate directions but no fairness
+      if (leftQueue.length > 0 && (crossingDirection !== 'left' || rightQueue.length === 0)) {
+        startCrossing('left');
+      } else if (rightQueue.length > 0) {
+        startCrossing('right');
+      }
+    }
+    
+    function processWithCounter() {
+      // Counter-based - allow up to 3 cars from one direction before switching
+      const maxCars = 3; // Number of cars allowed before switching
+      
+      if (leftQueue.length > 0) {
+        if (crossingDirection !== 'left') {
+          leftCounter = 0; // Reset counter if direction changed
+        }
+        if (leftCounter < maxCars && (crossingDirection === 'left' || rightQueue.length === 0)) {
+          leftCounter++;
+          startCrossing('left');
+          return;
+        }
+      }
+      
+      if (rightQueue.length > 0) {
+        if (crossingDirection !== 'right') {
+          rightCounter = 0; // Reset counter if direction changed
+        }
+        if (rightCounter < maxCars && (crossingDirection === 'right' || leftQueue.length === 0)) {
+          rightCounter++;
+          startCrossing('right');
+          return;
+        }
+      }
+      
+      // If we get here, we've reached max cars in one direction
+      // Switch to the other direction
+      if (leftQueue.length > 0 && rightQueue.length > 0) {
+        if (crossingDirection === 'left') {
+          rightCounter = 0;
+          startCrossing('right');
+        } else {
+          leftCounter = 0;
+          startCrossing('left');
+        }
+      } else if (leftQueue.length > 0) {
+        leftCounter = 0;
+        startCrossing('left');
+      } else if (rightQueue.length > 0) {
+        rightCounter = 0;
+        startCrossing('right');
+      }
+    }
+    
+    function processWithFIFO() {
+      // True FIFO - cars cross in order of arrival
+      if (globalQueue.length === 0) {
+        // Rebuild global queue if empty
+        globalQueue = [...leftQueue, ...rightQueue]
+          .sort((a, b) => a.timestamp - b.timestamp);
+      }
+      
+      if (globalQueue.length > 0) {
+        const nextCar = globalQueue[0];
+        if ((nextCar.direction === 'left' && leftQueue[0]?.id === nextCar.id) ||
+            (nextCar.direction === 'right' && rightQueue[0]?.id === nextCar.id)) {
+          globalQueue.shift();
+          startCrossing(nextCar.direction);
+        } else {
+          // Car not at front of its queue yet, rebuild global queue
+          globalQueue = [];
+          processWithFIFO();
+        }
+      }
+    }
+    
+    function processWithMonitor() {
+      // Monitor-like behavior (simulated with JS)
+      // Alternates directions but gives priority to the direction that's been waiting longer
+      
+      // If one queue is significantly longer, prioritize that direction
+      const threshold = 2; // Difference threshold to prioritize one direction
+      
+      if (leftQueue.length > 0 && rightQueue.length > 0) {
+        if (leftQueue.length - rightQueue.length > threshold) {
+          startCrossing('left');
+          return;
+        } else if (rightQueue.length - leftQueue.length > threshold) {
+          startCrossing('right');
+          return;
+        }
+        
+        // If queues are balanced, alternate directions
+        startCrossing(crossingDirection === 'left' ? 'right' : 'left');
+      } else if (leftQueue.length > 0) {
+        startCrossing('left');
+      } else if (rightQueue.length > 0) {
+        startCrossing('right');
+      }
+    }
+    
+    function startCrossing(direction) {
+      isCrossing = true;
+      crossingDirection = direction;
+      const car = direction === 'left' ? leftQueue[0] : rightQueue[0];
+      updateStatus(`${direction} car ${car.id} crossing (${currentSolution ? currentSolution : 'no solution'})`);
+      
+      const carElement = document.createElement('div');
+      carElement.className = `car ${direction}-car`;
+      carElement.textContent = car.id;
+      carElement.id = `crossing-${car.id}`;
+      document.getElementById('lane').appendChild(carElement);
+      
+      // Calculate animation duration based on speed setting
+      const baseDuration = 3000;
+      const animationDuration = baseDuration * (11 - animationSpeed) / 10;
+      
+      const startTime = Date.now();
+      const animate = () => {
+        const elapsed = Date.now() - startTime;
+        const progress = Math.min(elapsed / animationDuration, 1);
+        
+        if (direction === 'left') {
+          const distance = progress * 80; // Percentage of bridge width
+          carElement.style.left = `calc(5% + ${distance}%)`;
+        } else {
+          const distance = progress * 80;
+          carElement.style.right = `calc(5% + ${distance}%)`;
+        }
+        
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          // Remove the car after crossing
+          carElement.remove();
+          
+          // Remove from queue
+          if (direction === 'left') {
+            leftQueue.shift();
+          } else {
+            rightQueue.shift();
+          }
+          
+          carsCrossed++;
+          document.getElementById('crossed-count').textContent = carsCrossed;
+          updateWaitingCount();
+          
+          isCrossing = false;
+          updateQueueDisplay();
+          updateStatus('Idle');
+          
+          // Process next car
+          if (solutionEnabled) {
+            processNextCarWithSolution();
+          } else {
+            // In no-solution mode, check if there are more cars waiting in the same direction
+            if (direction === 'left' && leftQueue.length > 0) {
+              startCrossing('left');
+            } else if (direction === 'right' && rightQueue.length > 0) {
+              startCrossing('right');
+            }
+          }
+        }
+      };
+      
+      requestAnimationFrame(animate);
+    }
+    
+    function triggerDeadlock() {
+      deadlock = true;
+      deadlockCount++;
+      document.getElementById('deadlock-count').textContent = deadlockCount;
+      updateStatus('Deadlock Occurred! ❌', true);
+      
+      // Show both cars on the bridge
+      const lane = document.getElementById('lane');
+      lane.innerHTML = '';
+      
+      // Left car
+      const leftCar = document.createElement('div');
+      leftCar.className = 'car left-car';
+      leftCar.textContent = leftQueue[0].id;
+      leftCar.style.left = '40%';
+      leftCar.style.bottom = '55%';
+      lane.appendChild(leftCar);
+      
+      // Right car
+      const rightCar = document.createElement('div');
+      rightCar.className = 'car right-car';
+      rightCar.textContent = rightQueue[0].id;
+      rightCar.style.right = '40%';
+      rightCar.style.bottom = '45%';
+      lane.appendChild(rightCar);
+    }
+    
+    function reset() {
+      leftQueue = [];
+      rightQueue = [];
+      isCrossing = false;
+      crossingDirection = null;
+      deadlock = false;
+      globalQueue = [];
+      leftCounter = 0;
+      rightCounter = 0;
+      waitingToCross = [];
+      
+      document.getElementById('lane').innerHTML = '';
+      document.getElementById('left-queue').innerHTML = '';
+      document.getElementById('right-queue').innerHTML = '';
+      document.getElementById('left-count').textContent = '0';
+      document.getElementById('right-count').textContent = '0';
+      updateStatus('Idle');
+      updateWaitingCount();
+    }
+    
+    function toggleSolutionOptions() {
+      solutionEnabled = !solutionEnabled;
+      const btn = document.querySelector('.solution-btn');
+      
+      if (solutionEnabled) {
+        btn.textContent = 'Disable Solution';
+        solutionOptionsEl.style.display = 'block';
+        document.getElementById('queues').style.display = 'flex';
+        
+        if (!currentSolution) {
+          // Default to semaphore if no solution selected
+          selectSolution('semaphore');
+        }
+      } else {
+        btn.textContent = 'Enable Solution';
+        solutionOptionsEl.style.display = 'none';
+        document.getElementById('queues').style.display = 'none';
+        currentSolution = null;
+      }
+      
+      // If enabling solution and bridge is idle, start processing
+      if (solutionEnabled && !isCrossing) {
+        processNextCarWithSolution();
+      }
+    }
+    
+    function selectSolution(solution) {
+      currentSolution = solution;
+      solutionDescriptionEl.textContent = solutionDescriptions[solution];
+      
+      // Update UI to show selected solution
+      document.querySelectorAll('.solution-option').forEach(el => {
+        el.classList.remove('selected');
+      });
+      event.target.classList.add('selected');
+      
+      // Reset counters when changing solutions
+      leftCounter = 0;
+      rightCounter = 0;
+      globalQueue = [];
+      
+      // If bridge is idle, process next car
+      if (solutionEnabled && !isCrossing) {
+        processNextCarWithSolution();
+      }
+    }
+    
+    function updateStatus(message, isDeadlock = false) {
+      const statusElement = document.getElementById('status');
+      statusElement.textContent = `Bridge Status: ${message}`;
+      statusElement.className = isDeadlock ? 'status deadlock' : 'status';
+    }
+    
+    function updateQueueDisplay() {
+      const leftQueueElement = document.getElementById('left-queue');
+      const rightQueueElement = document.getElementById('right-queue');
+      
+      leftQueueElement.innerHTML = '';
+      rightQueueElement.innerHTML = '';
+      
+      leftQueue.forEach(car => {
+        const carElement = document.createElement('div');
+        carElement.className = 'queued-car queued-left';
+        carElement.textContent = car.id;
+        leftQueueElement.appendChild(carElement);
+      });
+      
+      rightQueue.forEach(car => {
+        const carElement = document.createElement('div');
+        carElement.className = 'queued-car queued-right';
+        carElement.textContent = car.id;
+        rightQueueElement.appendChild(carElement);
+      });
+      
+      document.getElementById('left-count').textContent = leftQueue.length;
+      document.getElementById('right-count').textContent = rightQueue.length;
+    }
+    
+    function updateWaitingCount() {
+      const waitingCount = leftQueue.length + rightQueue.length;
+      document.getElementById('waiting-count').textContent = waitingCount;
+    }
+    
+    function updateSpeed() {
+      animationSpeed = parseInt(document.getElementById('speed-slider').value);
+      document.getElementById('speed-value').textContent = animationSpeed;
+    }
+  </script>
+</body>
+</html>
